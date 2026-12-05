@@ -1,0 +1,271 @@
+\documentclass[a4paper,12pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T2A]{fontenc}
+\usepackage[russian]{babel}
+\usepackage{amsmath, amssymb}
+\usepackage{geometry}
+\usepackage{tikz}
+\usepackage{multirow}
+\usepackage{array}
+
+\geometry{left=20mm, right=20mm, top=18mm, bottom=18mm}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+\begin{document}
+	
+	\begin{center}
+		{\Large\bfseries Стационарная двумерная задача теплопроводности}\\[4pt]
+		{\large Конспект математической постановки и разностной схемы}
+	\end{center}
+	\vspace{4mm}
+	
+	% =========================================================================
+	% 1. Расчётная область и сетка
+	% =========================================================================
+	\section*{1. Расчётная область и сетка}
+	
+	\begin{center}
+		\begin{tikzpicture}[scale=1.05]
+			% Заливка и сетка 10x10 для наглядности
+			\fill[blue!3] (0,0) rectangle (6,6);
+			\draw[step=0.6cm, gray!65, very thin] (0,0) grid (6,6);
+			\draw[thick] (0,0) rectangle (6,6);
+			
+			% Оси координат x, y
+			\draw[->, thick] (6,0) -- (7.0,0) node[right] {$x$};
+			\draw[->, thick] (0,6) -- (0,7.0) node[above] {$y$};
+			
+			% Оси индексов i, j
+			\draw[->, thick, blue!70!black] (-0.9, 1.5) -- (-0.9, 2.7) node[midway, left] {$i$};
+			\draw[->, thick, blue!70!black] (1.8, -0.9) -- (3.0, -0.9) node[midway, below] {$j$};
+			
+			% Размеры
+			\node[left] at (-0.1, 6) {$100\text{ мм}$};
+			\node[below] at (6, -0.1) {$100\text{ мм}$};
+			\node[below left] at (0,0) {$0$};
+			
+			% Угловые точки
+			\fill[black] (0,0) circle (2.2pt);
+			\fill[black] (6,0) circle (2.2pt);
+			\fill[black] (0,6) circle (2.2pt);
+			\fill[black] (6,6) circle (2.2pt);
+			
+			% Температуры на сторонах
+			\node[left] at (-0.15, 3) {$100^\circ\text{C}$};
+			\node[above] at (3, 6.15) {$200^\circ\text{C}$};
+			\node[right] at (6.15, 3) {$300^\circ\text{C}$};
+			\node[below] at (3, -0.15) {$400^\circ\text{C}$};
+			
+			% Температуры в углах (выноски)
+			\draw[->, thin] (-0.55, -0.55) -- (-0.06, -0.06);
+			\node[below left] at (-0.45, -0.45) {$250^\circ\text{C}$};
+			
+			\draw[->, thin] (6.55, -0.55) -- (6.06, -0.06);
+			\node[below right] at (6.45, -0.45) {$350^\circ\text{C}$};
+			
+			\draw[->, thin] (-0.55, 6.55) -- (-0.06, 6.06);
+			\node[above left] at (-0.45, 6.45) {$150^\circ\text{C}$};
+			
+			\draw[->, thin] (6.55, 6.55) -- (6.06, 6.06);
+			\node[above right] at (6.45, 6.45) {$250^\circ\text{C}$};
+		\end{tikzpicture}
+	\end{center}
+	
+	Шаг сетки: $h = 2{,}5\text{ мм}$.
+	\[
+	\frac{100\text{ мм}}{h} = \frac{100\text{ мм}}{2{,}5\text{ мм}} = 40 \;\Longrightarrow\; \text{сетка } 41 \times 41 \text{ узлов, из них неизвестных: } 39 \times 39 = 1521.
+	\]
+	
+	% =========================================================================
+	% 2. Уравнение теплопроводности в общем виде
+	% =========================================================================
+	\section*{2. Уравнение теплопроводности в общем виде}
+	
+	\[
+	\frac{\partial T}{\partial t} = a^2 \Delta T + \frac{q_v}{c \rho}
+	\]
+	
+	где:
+	\begin{itemize}
+		\item $a^2$ --- коэффициент температуропроводности $\left[\dfrac{\text{м}^2}{\text{с}}\right]$ (отвечает за скорость выравнивания температуры);
+		\item $c$ --- удельная теплоёмкость материала $\left[\dfrac{\text{Дж}}{\text{кг}\cdot\text{К}}\right]$;
+		\item $\rho$ --- плотность $\left[\dfrac{\text{кг}}{\text{м}^3}\right]$;
+		\item $q_v$ --- объёмная плотность мощности внутренних источников тепла/холода $\left[\dfrac{\text{Вт}}{\text{м}^3}\right]$.
+	\end{itemize}
+	
+	\textbf{Допущения модели:}
+	\begin{enumerate}
+		\item Стационарная задача $\Longrightarrow \dfrac{\partial T}{\partial t} = 0$.
+		\item Внутренние источники тепла/холода отсутствуют $\Longrightarrow q_v = 0$.
+	\end{enumerate}
+	
+	В нашей модели получаем двумерное \textbf{уравнение Лапласа}:
+	\[
+	\Delta T = 0 \quad \Longleftrightarrow \quad \frac{\partial^2 T}{\partial x^2} + \frac{\partial^2 T}{\partial y^2} = 0.
+	\]
+	
+	% =========================================================================
+	% 3. Численное вычисление вторых производных
+	% =========================================================================
+	\section*{3. Численное вычисление $\partial^2 T / \partial x^2$ и $\partial^2 T / \partial y^2$}
+	
+	\begin{align*}
+		\frac{\partial^2 T}{\partial x^2} &= \frac{T_{i, j+1} + T_{i, j-1} - 2T_{i,j}}{h_x^2} + O(h_x^2), \\[6pt]
+		\frac{\partial^2 T}{\partial y^2} &= \frac{T_{i+1, j} + T_{i-1, j} - 2T_{i,j}}{h_y^2} + O(h_y^2).
+	\end{align*}
+	
+	Так как сетка равномерная, полагаем $h_x = h_y = h$.
+	
+	% =========================================================================
+	% 4. Разностная схема по группам узлов
+	% =========================================================================
+	\section*{4. Разностные уравнения для внутренних узлов ($i = \overline{1,39}$, $j = \overline{1,39}$)}
+	
+	Подставляя разностные выражения в уравнение Лапласа и умножая на $h^2$, получаем пятиточечный шаблон:
+	\[
+	T_{i-1,j} + T_{i,j-1} - 4T_{i,j} + T_{i,j+1} + T_{i+1,j} = 0.
+	\]
+	
+	\textbf{1. Если $i = 1$ (нижняя внутренняя строка):}
+	\begin{align}
+		j = 1: &\quad 400 + 100 - 4T_{1,1} + T_{1,2} + T_{2,1} = 0 \;\Longrightarrow\; 4T_{1,1} - T_{1,2} - T_{2,1} = 500 \\
+		j = 39: &\quad -T_{1,38} + 4T_{1,39} - T_{2,39} = 700 \\
+		j = \overline{2,38}: &\quad -T_{1,j-1} + 4T_{1,j} - T_{1,j+1} - T_{2,j} = 400
+	\end{align}
+	
+	\textbf{2. Если $i = 39$ (верхняя внутренняя строка):}
+	\begin{align}
+		j = 1: &\quad -T_{38,1} + 4T_{39,1} - T_{39,2} = 300 \\
+		j = 39: &\quad -T_{38,39} - T_{39,38} + 4T_{39,39} = 500 \\
+		j = \overline{2,38}: &\quad -T_{38,j} - T_{39,j-1} + 4T_{39,j} - T_{39,j+1} = 200
+	\end{align}
+	
+	\textbf{3. Если $i = \overline{2,38}$ (промежуточные внутренние строки):}
+	\begin{align}
+		j = 1: &\quad -T_{i-1,1} + 4T_{i,1} - T_{i,2} - T_{i+1,1} = 100 \\
+		j = 39: &\quad -T_{i-1,39} - T_{i,38} + 4T_{i,39} - T_{i+1,39} = 300 \\
+		j = \overline{2,38}: &\quad -T_{i-1,j} - T_{i,j-1} + 4T_{i,j} - T_{i,j+1} - T_{i+1,j} = 0
+	\end{align}
+	
+	% =========================================================================
+	% 5. Матричная форма СЛАУ
+	% =========================================================================
+	\section*{5. Матричная форма записи СЛАУ}
+	
+	Уравнения (1)--(9) объединяются в систему линейных алгебраических уравнений:
+	\[
+	A T = b,
+	\]
+	где столбец неизвестных $T$ и столбец правой части $b$ имеют размер $1521 \times 1$:
+	
+	\[
+	T = \begin{pmatrix}
+		T_{1,1} \\
+		T_{1,2} \\
+		\vdots \\
+		T_{1,39} \\
+		T_{2,1} \\
+		T_{2,2} \\
+		\vdots \\
+		T_{2,39} \\
+		\vdots \\
+		T_{i,j-1} \\
+		T_{i,j} \\
+		T_{i,j+1} \\
+		\vdots \\
+		T_{39,1} \\
+		T_{39,2} \\
+		\vdots \\
+		T_{39,39}
+	\end{pmatrix}_{1521 \times 1}
+	\qquad
+	b = \left(
+	\begin{array}{c@{\hspace{6pt}}l@{\hspace{28pt}}l}
+		500 & & \\
+		400 & \multirow{3}{*}{$\left.\begin{array}{@{}c@{}}\\[16pt]\end{array}\right\}\text{37 раз}$} & \\
+		\vdots & & \\
+		400 & & \\
+		700 & & \\
+		\hline
+		100 & & \multirow{9}{*}{$\left.\begin{array}{@{}c@{}}\\[64pt]\end{array}\right\}\begin{array}{@{}l@{}}\text{блок из 39 эл.}\\\text{повторяется}\\\text{37 раз}\end{array}$} \\
+		0 & \multirow{3}{*}{$\left.\begin{array}{@{}c@{}}\\[16pt]\end{array}\right\}\text{37 раз}$} & \\
+		\vdots & & \\
+		0 & & \\
+		300 & & \\
+		\vdots & & \\
+		100 & & \\
+		0 & \multirow{3}{*}{$\left.\begin{array}{@{}c@{}}\\[16pt]\end{array}\right\}\text{37 раз}$} & \\
+		\vdots & & \\
+		0 & & \\
+		300 & & \\
+		\hline
+		300 & & \\
+		200 & \multirow{3}{*}{$\left.\begin{array}{@{}c@{}}\\[16pt]\end{array}\right\}\text{37 раз}$} & \\
+		\vdots & & \\
+		200 & & \\
+		500 & &
+	\end{array}
+	\right)_{1521 \times 1}
+	\]
+	
+	Матрица системы $A$ имеет блочно-трёхдиагональный вид:
+	\[
+	A = \begin{pmatrix}
+		D & -I & 0 & 0 & \dots & 0 \\
+		-I & D & -I & 0 & \dots & 0 \\
+		0 & -I & D & -I & \dots & 0 \\
+		\vdots & \vdots & \ddots & \ddots & \ddots & -I \\
+		0 & 0 & \dots & 0 & -I & D
+	\end{pmatrix}_{1521 \times 1521}
+	\]
+	где диагональные блоки $D$ и единичные матрицы $I$ имеют размер $39 \times 39$:
+	\[
+	D = \begin{pmatrix}
+		4 & -1 & 0 & \dots & 0 \\
+		-1 & 4 & -1 & \dots & 0 \\
+		0 & -1 & 4 & \ddots & \vdots \\
+		\vdots & \vdots & \ddots & \ddots & -1 \\
+		0 & 0 & \dots & -1 & 4
+	\end{pmatrix}_{39 \times 39}
+	\qquad
+	I = \begin{pmatrix}
+		+1 & 0 & 0 & \dots & 0 \\
+		0 & +1 & 0 & \dots & 0 \\
+		0 & 0 & +1 & \dots & 0 \\
+		\vdots & \vdots & \ddots & \ddots & \vdots \\
+		0 & 0 & \dots & 0 & +1
+	\end{pmatrix}_{39 \times 39}
+	\]
+	 
+	 \newpage
+	% =========================================================================
+	% 6. Безматричный итерационный подход
+	% =========================================================================
+	\section*{6. Безматричный подход и итерационные методы}
+	
+	Найти распределение $T$ можно безматричным подходом, полагая $u_{i,j} = T_{i,j}$ на сетке:
+	
+	\begin{itemize}
+		\item \textbf{В методе Якоби:}
+		\[
+		u_{i,j}^{(n+1)} = \frac{1}{4}\left( u_{i+1,j}^{(n)} + u_{i-1,j}^{(n)} + u_{i,j+1}^{(n)} + u_{i,j-1}^{(n)} \right)
+		\]
+		
+		\item \textbf{В методе Зейделя:}
+		\[
+		u_{i,j}^{(n+1)} = \frac{1}{4}\left( u_{i+1,j}^{(n)} + u_{i-1,j}^{(n+1)} + u_{i,j+1}^{(n)} + u_{i,j-1}^{(n+1)} \right)
+		\]
+		
+		\item \textbf{В методе верхней релаксации (SOR), $\omega \in (1, 2)$:}
+		\[
+		u_{i,j}^{(n+1)} = (1 - \omega)u_{i,j}^{(n)} + \frac{\omega}{4}\left( u_{i+1,j}^{(n)} + u_{i-1,j}^{(n+1)} + u_{i,j+1}^{(n)} + u_{i,j-1}^{(n+1)} \right)
+		\]
+	\end{itemize}
+	
+	Для уравнения Лапласа на квадратной сетке с шагом $h = \dfrac{L}{N} = \dfrac{L}{40}$ по формуле Янга оптимальный параметр релаксации равен:
+	\[
+	\omega_{\text{opt}} = \frac{2}{1 + \sin\left(\dfrac{\pi}{N}\right)} = \frac{2}{1 + \sin\left(\dfrac{\pi}{40}\right)} \approx 1{,}8546.
+	\]
+	
+\end{document}
